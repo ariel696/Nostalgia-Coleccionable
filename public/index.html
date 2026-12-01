@@ -63,7 +63,7 @@
       unos milisegundos, pero en celulares con internet lenta se nota.
     -->
 
-    <link rel="stylesheet" href="css/style.css?v=20261126-2">
+    <link rel="stylesheet" href="css/style.css?v=20261201-navidad-4">
     <!--
       Conecta este HTML con nuestra hoja de estilos externa.
       - rel="stylesheet" -> le dice al navegador "esto es CSS".
@@ -83,6 +83,14 @@
 </head>
 
 <body class="auth-cargando">
+    <div class="decoracion-navidad" aria-hidden="true">
+        <span class="adorno-navidad adorno-navidad-1"></span>
+        <span class="adorno-navidad adorno-navidad-2"></span>
+        <span class="adorno-navidad adorno-navidad-3"></span>
+        <span class="estrella-navidad">★</span>
+        <div class="luces-navidad" aria-hidden="true"><span class="luz-navidad"></span><span class="luz-navidad"></span><span class="luz-navidad"></span><span class="luz-navidad"></span><span class="luz-navidad"></span><span class="luz-navidad"></span><span class="luz-navidad"></span><span class="luz-navidad"></span><span class="luz-navidad"></span><span class="luz-navidad"></span><span class="luz-navidad"></span><span class="luz-navidad"></span></div>
+    </div>
+    <div class="dulces-navidad" aria-hidden="true"><span class="dulce-navidad">🍪</span><span class="dulce-navidad">🍬</span><span class="dulce-navidad">🍫</span></div>
     <!--
       Aquí dentro va TODO lo que el usuario SÍ ve e interactúa en
       pantalla: textos, botones, imágenes, etc. Solo puede haber una
@@ -137,6 +145,19 @@
             -->
         </div>
     </header>
+
+    <section class="escena-navidad-index" aria-label="Decoración navideña">
+        <div class="arbol-navidad" aria-hidden="true">
+            <span class="estrella-arbol">★</span>
+            <span class="bolas-arbol">●  ●<br>●  ●  ●</span>
+            <span class="tronco-arbol"></span>
+        </div>
+        <div class="chimenea-navidad" aria-hidden="true">
+            <span class="llama-interna"></span>
+            <span class="chispa-fuego chispa-fuego-1"></span>
+            <span class="chispa-fuego chispa-fuego-2"></span>
+        </div>
+    </section>
 
     <main>
         <!--
@@ -415,6 +436,7 @@
     <script defer src="js/script.js?v=20261119-8"></script>
     <script defer src="js/ranking.js?v=20261123-1"></script>
     <script defer src="js/musica.js?v=20261126-1"></script>
+    <script defer src="js/modo-nocturno.js?v=20261201-1"></script>
     <!--
       Conecta este HTML con nuestro archivo de JavaScript externo.
 

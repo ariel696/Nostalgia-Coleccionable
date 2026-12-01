@@ -23,7 +23,7 @@ const linkZonaJuego = document.getElementById("link-zona-juego");
 const linkMiPerfil = document.getElementById("link-mi-coleccion");
 const fotoBotonPerfil = document.getElementById("foto-boton-perfil");
 const monedasUsuario = document.getElementById("monedas-usuario");
-const muroColeccionables = document.getElementById("muro-coleccionables");
+const contenedorSeccionesColeccion = document.getElementById("contenedor-secciones-coleccion");
 const linkInventarioPrivado = document.getElementById("link-inventario-privado");
 const botonAjustes = document.getElementById("btn-ajustes");
 const seccionExhibidor = document.getElementById("seccion-exhibidor");
@@ -133,6 +133,15 @@ function aplicarFondoMuro(id) {
   fondoMuroActual = valido;
   if (valido === "predeterminado") document.body.removeAttribute("data-fondo-muro");
   else document.body.setAttribute("data-fondo-muro", valido);
+}
+
+function agregarIconoImagen(boton) {
+  const icono = document.createElement("span");
+  icono.className = "icono-imagen-boton";
+  icono.setAttribute("aria-hidden", "true");
+  icono.innerHTML = '<svg viewBox="0 0 24 24" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="8.5" cy="9" r="1.5"></circle><path d="m5 17 4.5-4 3.2 2.7 2.2-2 4.1 3.3"></path></svg>';
+  boton.classList.add("boton-con-icono-imagen");
+  boton.prepend(icono);
 }
 
 function avatarPredeterminado(nombre) {
@@ -247,108 +256,6 @@ function crearBotonReverso(imagen, articulo, imagenFrontal) {
   };
 
   return boton;
-}
-
-// (El recorte circular de tazos vive en js/recorte-coleccionable.js, compartido con producto.js)
-
-// Quita el fondo liso (blanco, crema, etc.) que rodea a un coleccionable para
-// que "flote" solo la figura. Parte desde los bordes de la imagen y borra los
-// píxeles parecidos al color del fondo hasta toparse con la figura.
-// Si la imagen ya es transparente, no tiene un fondo liso o el navegador no
-// deja leerla, devuelve la imagen original sin tocarla.
-const CACHE_SIN_FONDO = new Map();
-function quitarFondoImagen(url) {
-  if (!url) return Promise.resolve(url);
-  if (!CACHE_SIN_FONDO.has(url)) CACHE_SIN_FONDO.set(url, quitarFondoImagenSinCache(url));
-  return CACHE_SIN_FONDO.get(url);
-}
-
-function quitarFondoImagenSinCache(url) {
-  return new Promise((resolve) => {
-    if (!url) { resolve(url); return; }
-    const img = new Image();
-    img.crossOrigin = "anonymous";
-    img.onerror = () => resolve(url);
-    img.onload = () => {
-      try {
-        const MAX = 640;
-        const escala = Math.min(1, MAX / Math.max(img.naturalWidth, img.naturalHeight));
-        const w = Math.max(1, Math.round(img.naturalWidth * escala));
-        const h = Math.max(1, Math.round(img.naturalHeight * escala));
-        const canvas = document.createElement("canvas");
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext("2d", { willReadFrequently: true });
-        ctx.drawImage(img, 0, 0, w, h);
-        const imagenData = ctx.getImageData(0, 0, w, h);
-        const d = imagenData.data;
-
-        // Primero se intenta lo más preciso: si es un tazo redondo, se recorta
-        // exactamente a su círculo (sirve aunque la hoja blanca esté torcida).
-        const circulo = detectarCirculoColeccionable(d, w, h);
-        if (circulo) {
-          resolve(recortarCanvasACirculo(canvas, circulo).toDataURL("image/png"));
-          return;
-        }
-
-        // Color del fondo: las 4 esquinas deben ser opacas y casi iguales.
-        const esquinas = [0, (w - 1), (h - 1) * w, (h - 1) * w + (w - 1)].map((p) => p * 4);
-        if (esquinas.some((i) => d[i + 3] < 200)) { resolve(url); return; }
-        const fondo = [0, 1, 2].map((c) => Math.round(esquinas.reduce((s, i) => s + d[i + c], 0) / 4));
-        const distancia = (i) => Math.max(Math.abs(d[i] - fondo[0]), Math.abs(d[i + 1] - fondo[1]), Math.abs(d[i + 2] - fondo[2]));
-        if (esquinas.some((i) => distancia(i) > 24)) { resolve(url); return; }
-
-        const TOLERANCIA = 38;
-        const SUAVIZADO = 90;
-        const borrado = new Uint8Array(w * h);
-        const cola = new Int32Array(w * h);
-        let ini = 0, fin = 0;
-        const meter = (p) => {
-          if (borrado[p] || distancia(p * 4) > TOLERANCIA) return;
-          borrado[p] = 1;
-          cola[fin++] = p;
-        };
-        for (let x = 0; x < w; x++) { meter(x); meter((h - 1) * w + x); }
-        for (let y = 0; y < h; y++) { meter(y * w); meter(y * w + w - 1); }
-        while (ini < fin) {
-          const p = cola[ini++];
-          const x = p % w;
-          if (x > 0) meter(p - 1);
-          if (x < w - 1) meter(p + 1);
-          if (p >= w) meter(p - w);
-          if (p < w * (h - 1)) meter(p + w);
-        }
-        if (fin < w * h * 0.02) { resolve(url); return; } // casi no había fondo
-
-        // Borde suave: los píxeles junto al fondo borrado se vuelven semitransparentes
-        // según qué tan parecidos al fondo sean (evita el "halo" blanco).
-        for (let p = 0; p < w * h; p++) {
-          if (!borrado[p]) continue;
-          const x = p % w;
-          const vecinos = [];
-          if (x > 0) vecinos.push(p - 1);
-          if (x < w - 1) vecinos.push(p + 1);
-          if (p >= w) vecinos.push(p - w);
-          if (p < w * (h - 1)) vecinos.push(p + w);
-          vecinos.forEach((v) => {
-            if (borrado[v]) return;
-            const dist = distancia(v * 4);
-            if (dist < SUAVIZADO) {
-              const alfa = Math.round(255 * (dist - TOLERANCIA) / (SUAVIZADO - TOLERANCIA));
-              if (alfa < d[v * 4 + 3]) d[v * 4 + 3] = Math.max(0, alfa);
-            }
-          });
-        }
-        for (let p = 0; p < w * h; p++) if (borrado[p]) d[p * 4 + 3] = 0;
-
-        ctx.putImageData(imagenData, 0, 0);
-        resolve(canvas.toDataURL("image/png"));
-      } catch (error) {
-        resolve(url);
-      }
-    };
-    img.src = url;
-  });
 }
 
 // Efecto 3D: envuelve la imagen en una "tarjeta" que se inclina siguiendo
@@ -661,21 +568,6 @@ function mostrarDetalleArticulo(articulo, categoria) {
   document.body.appendChild(modal);
   cerrar.focus();
 
-  // Mientras se quita el fondo, la imagen espera oculta para que no se vea el cuadro.
-  imagen.style.opacity = "0";
-  imagen.style.transition = "opacity 200ms ease-out";
-  const revelar = () => { imagen.style.opacity = "1"; };
-  setTimeout(revelar, 3000);
-  Promise.all([
-    quitarFondoImagen(obtenerImagenArticulo(articulo)),
-    quitarFondoImagen(articulo.imagenTrasera)
-  ]).then(([frontal, trasera]) => {
-    if (document.body.contains(modal)) {
-      if (botonReverso) botonReverso.cambiarImagenes(frontal, trasera);
-      else imagen.src = frontal;
-    }
-    revelar();
-  });
 }
 
 // ---------------------------------------------------------------
@@ -982,6 +874,7 @@ function mostrarAjustes(usuario) {
   etiquetaFoto.className = "boton-secundario selector-foto";
   etiquetaFoto.type = "button";
   etiquetaFoto.textContent = "Cambiar imagen de perfil";
+  agregarIconoImagen(etiquetaFoto);
 
   const inputFoto = document.createElement("input");
   inputFoto.id = "input-foto-perfil";
@@ -1076,6 +969,7 @@ function mostrarAjustes(usuario) {
   botonPortada.className = "boton-secundario";
   botonPortada.type = "button";
   botonPortada.textContent = "Cambiar imagen de portada";
+  agregarIconoImagen(botonPortada);
   botonPortada.setAttribute("aria-expanded", "false");
   botonPortada.setAttribute("aria-controls", "selector-portada");
 
@@ -1297,11 +1191,34 @@ function mostrarArticulos(lista, articulos, vacio, categoria) {
 // Si algún día quieres una foto fija como carátula, pon aquí su ruta
 // (ej: "assets/img/caratula-tazos.jpg"). Vacío = se arma sola con
 // los primeros tazos del usuario.
-const PORTADA_TAZOS_URL = "";
-const TITULO_PORTADA_TAZOS = "Tazos Dragon Ball";
-let coleccionDesplegada = false; // se recuerda si se vuelve a pintar el muro
+const SECCIONES_PREDETERMINADAS = [
+  { id: "dragon-ball", nombre: "Tazos Dragon Ball", orden: 10 },
+  { id: "pokemon", nombre: "Tazos Pokémon", orden: 20 }
+];
+const coleccionesDesplegadas = {};
 
-function mostrarColeccionPlegable(lista, articulos, vacio, categoria) {
+function textoArticulo(articulo) {
+  return [
+    articulo && articulo.nombre,
+    articulo && articulo.origenProductoNombre,
+    articulo && articulo.id,
+    articulo && articulo.imagen,
+    articulo && articulo.seccionColeccionId,
+    articulo && articulo.seccionColeccionNombre
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+}
+
+function seccionLegacyArticulo(articulo) {
+  if (articulo && articulo.seccionColeccionId) return articulo.seccionColeccionId;
+  return textoArticulo(articulo).includes("pokemon") ? "pokemon" : "dragon-ball";
+}
+
+function mostrarColeccionPlegable(lista, articulos, vacio, categoria, clave, tituloPortada, portadaUrl) {
   // Primero se crean todas las tarjetas de tazos como siempre.
   mostrarArticulos(lista, articulos, vacio, categoria);
   // Si no hay nada, queda el mensaje "Aún no hay coleccionables públicos."
@@ -1318,9 +1235,9 @@ function mostrarColeccionPlegable(lista, articulos, vacio, categoria) {
   // Carátula: una foto fija o, si no hay, un abanico con 3 tazos del usuario.
   const caratula = document.createElement("div");
   caratula.className = "caratula-tazos";
-  if (PORTADA_TAZOS_URL) {
+  if (portadaUrl) {
     const foto = document.createElement("img");
-    foto.src = PORTADA_TAZOS_URL;
+    foto.src = portadaUrl;
     foto.alt = "";
     caratula.appendChild(foto);
   } else {
@@ -1335,7 +1252,7 @@ function mostrarColeccionPlegable(lista, articulos, vacio, categoria) {
   const textos = document.createElement("div");
   textos.className = "textos-portada-coleccion";
   const titulo = document.createElement("strong");
-  titulo.textContent = TITULO_PORTADA_TAZOS;
+  titulo.textContent = tituloPortada;
   const cantidad = document.createElement("span");
   cantidad.textContent = articulos.length + (articulos.length === 1 ? " tazo coleccionado" : " tazos coleccionados");
   const indicador = document.createElement("span");
@@ -1354,16 +1271,105 @@ function mostrarColeccionPlegable(lista, articulos, vacio, categoria) {
   lista.insertBefore(elemento, lista.firstChild);
 
   function aplicarEstado() {
-    lista.classList.toggle("coleccion-cerrada", !coleccionDesplegada);
-    boton.setAttribute("aria-expanded", coleccionDesplegada ? "true" : "false");
-    boton.setAttribute("aria-label", (coleccionDesplegada ? "Cerrar " : "Abrir ") + TITULO_PORTADA_TAZOS);
-    indicador.textContent = coleccionDesplegada ? "Cerrar ▴" : "Abrir ▾";
+    const desplegada = coleccionesDesplegadas[clave];
+    lista.classList.toggle("coleccion-cerrada", !desplegada);
+    boton.setAttribute("aria-expanded", desplegada ? "true" : "false");
+    boton.setAttribute("aria-label", (desplegada ? "Cerrar " : "Abrir ") + tituloPortada);
+    indicador.textContent = desplegada ? "Cerrar ▴" : "Abrir ▾";
   }
   boton.addEventListener("click", () => {
-    coleccionDesplegada = !coleccionDesplegada;
+    coleccionesDesplegadas[clave] = !coleccionesDesplegadas[clave];
     aplicarEstado();
   });
   aplicarEstado();
+}
+
+let seccionesColeccionPerfil = SECCIONES_PREDETERMINADAS.slice();
+let tazosAbiertos = false;
+
+function pintarColeccionesPorSeccion(articulos) {
+  if (!contenedorSeccionesColeccion) return;
+  contenedorSeccionesColeccion.innerHTML = "";
+
+  const bloqueTazos = document.createElement("section");
+  bloqueTazos.className = "seccion-muro seccion-coleccion-hub";
+  const botonTazos = document.createElement("button");
+  botonTazos.type = "button";
+  botonTazos.className = "boton-coleccion-hub";
+  botonTazos.setAttribute("aria-controls", "subsecciones-tazos");
+
+  const iconoTazos = document.createElement("img");
+  iconoTazos.src = "assets/img/sabritas-smiley.webp";
+  iconoTazos.alt = "";
+  iconoTazos.setAttribute("aria-hidden", "true");
+  iconoTazos.className = "icono-coleccion-hub";
+
+  const textosTazos = document.createElement("span");
+  textosTazos.className = "textos-coleccion-hub";
+  const tituloTazos = document.createElement("strong");
+  tituloTazos.textContent = "Tazos";
+  const cantidadTazos = document.createElement("span");
+  cantidadTazos.textContent = articulos.length + (articulos.length === 1 ? " tazo coleccionado" : " tazos coleccionados");
+  const indicadorTazos = document.createElement("span");
+  indicadorTazos.className = "indicador-coleccion-hub";
+  textosTazos.append(tituloTazos, cantidadTazos, indicadorTazos);
+  botonTazos.append(iconoTazos, textosTazos);
+  bloqueTazos.appendChild(botonTazos);
+
+  const subsecciones = document.createElement("div");
+  subsecciones.id = "subsecciones-tazos";
+  subsecciones.className = "subsecciones-coleccion";
+  bloqueTazos.appendChild(subsecciones);
+  contenedorSeccionesColeccion.appendChild(bloqueTazos);
+
+  seccionesColeccionPerfil.forEach((seccion) => {
+    const bloque = document.createElement("section");
+    bloque.className = "seccion-muro seccion-coleccion-dinamica";
+    const titulo = document.createElement("h2");
+    titulo.textContent = seccion.nombre;
+    const lista = document.createElement("ul");
+    lista.className = "lista-muro lista-coleccion-dinamica";
+    lista.id = "muro-coleccion-" + seccion.id;
+    bloque.append(titulo, lista);
+    subsecciones.appendChild(bloque);
+
+    const deEstaSeccion = articulos.filter((articulo) => seccionLegacyArticulo(articulo) === seccion.id);
+    mostrarColeccionPlegable(
+      lista,
+      deEstaSeccion,
+      "Aún no hay coleccionables públicos en esta sección.",
+      "Coleccionable",
+      seccion.id,
+      seccion.nombre,
+      seccion.portada || ""
+    );
+  });
+
+  function aplicarEstadoTazos() {
+    subsecciones.classList.toggle("oculto", !tazosAbiertos);
+    botonTazos.setAttribute("aria-expanded", String(tazosAbiertos));
+    botonTazos.setAttribute("aria-label", (tazosAbiertos ? "Cerrar " : "Abrir ") + "colección de tazos");
+    indicadorTazos.textContent = tazosAbiertos ? "Cerrar ▴" : "Abrir ▾";
+  }
+  botonTazos.addEventListener("click", () => {
+    tazosAbiertos = !tazosAbiertos;
+    aplicarEstadoTazos();
+  });
+  aplicarEstadoTazos();
+}
+
+function cargarSeccionesColeccionPerfil() {
+  return db.collection("seccionesColeccion").get().then((coleccion) => {
+    const porId = new Map(SECCIONES_PREDETERMINADAS.map((seccion) => [seccion.id, seccion]));
+    coleccion.docs.forEach((documento) => {
+      const seccion = Object.assign({ id: documento.id }, documento.data() || {});
+      if (seccion.nombre && seccion.activa !== false) porId.set(seccion.id, seccion);
+    });
+    seccionesColeccionPerfil = Array.from(porId.values()).sort((a, b) => (a.orden || 0) - (b.orden || 0));
+    pintarColeccionesPorSeccion(coleccionPerfil);
+  }).catch((error) => {
+    console.warn("No se pudieron cargar las secciones de colección del perfil:", error.message);
+  });
 }
 
 // ---------------------------------------------------------------
@@ -1969,6 +1975,90 @@ botonAjustesExhibidor.addEventListener("click", () => {
   pintarExhibidor();
 });
 
+function clavePremioCatalogo(tiendaId, productoId, premioId) {
+  return [tiendaId, productoId, premioId].map((valor) => valor || "").join("::");
+}
+
+function indexarPremiosCatalogo(documentosProducto) {
+  const indice = new Map();
+  documentosProducto.forEach((documento) => {
+    if (!documento.exists) return;
+    const datos = documento.data() || {};
+    const opciones = Array.isArray(datos.opciones) ? datos.opciones : [];
+    opciones.forEach((opcion) => {
+      const premios = Array.isArray(opcion.premios) ? opcion.premios : [];
+      premios.forEach((premio) => {
+        if (!premio || !premio.id) return;
+        const seccionId = opcion.seccionColeccionId || seccionLegacyArticulo(premio);
+        const premioConSeccion = Object.assign({}, premio, {
+          seccionColeccionId: seccionId,
+          seccionColeccionNombre: opcion.seccionColeccionNombre || (seccionId === "pokemon" ? "Tazos Pokémon" : "Tazos Dragon Ball")
+        });
+        indice.set(clavePremioCatalogo(documento.id, opcion.id, premio.id), premioConSeccion);
+        // Si el producto fue renombrado, el premio antiguo conserva el
+        // origenProductoId anterior. También permitimos encontrarlo por
+        // tienda + premio, sin depender del nombre/ID histórico del producto.
+        indice.set(clavePremioCatalogo(documento.id, "*", premio.id), premioConSeccion);
+      });
+    });
+  });
+  return indice;
+}
+
+function actualizarImagenArticuloDesdeCatalogo(articulo, indice) {
+  if (!articulo || typeof articulo !== "object") return articulo;
+  if (!articulo.origenTiendaId || !articulo.origenProductoId || !articulo.id) return articulo;
+
+  const premioActual = indice.get(clavePremioCatalogo(
+    articulo.origenTiendaId,
+    articulo.origenProductoId,
+    articulo.id
+  )) || indice.get(clavePremioCatalogo(articulo.origenTiendaId, "*", articulo.id));
+  if (!premioActual) return articulo;
+
+  const actualizado = Object.assign({}, articulo);
+  if (premioActual.imagen) actualizado.imagen = premioActual.imagen;
+  if (premioActual.seccionColeccionId) actualizado.seccionColeccionId = premioActual.seccionColeccionId;
+  if (premioActual.seccionColeccionNombre) actualizado.seccionColeccionNombre = premioActual.seccionColeccionNombre;
+  if (Object.prototype.hasOwnProperty.call(premioActual, "imagenTrasera")) {
+    actualizado.imagenTrasera = premioActual.imagenTrasera;
+  } else {
+    delete actualizado.imagenTrasera;
+  }
+  return actualizado;
+}
+
+function sincronizarImagenesPerfilConCatalogo(perfil) {
+  const articulos = [];
+  [perfil.coleccionables, perfil.exhibidor].forEach((lista) => {
+    if (!Array.isArray(lista)) return;
+    lista.forEach((articulo) => {
+      if (articulo && typeof articulo === "object" && articulo.origenTiendaId) {
+        articulos.push(articulo);
+      }
+    });
+  });
+
+  const tiendas = [...new Set(articulos.map((articulo) => articulo.origenTiendaId))];
+  if (!tiendas.length) return Promise.resolve(perfil);
+
+  return Promise.all(tiendas.map((tiendaId) => db.collection("productos").doc(tiendaId).get()))
+    .then((documentos) => {
+      const indice = indexarPremiosCatalogo(documentos);
+      const actualizarLista = (lista) => Array.isArray(lista)
+        ? lista.map((articulo) => actualizarImagenArticuloDesdeCatalogo(articulo, indice))
+        : lista;
+      return Object.assign({}, perfil, {
+        coleccionables: actualizarLista(perfil.coleccionables),
+        exhibidor: actualizarLista(perfil.exhibidor)
+      });
+    })
+    .catch((error) => {
+      console.warn("No se pudieron actualizar las imágenes del catálogo:", error.message);
+      return perfil;
+    });
+}
+
 function mostrarPerfil(perfil) {
   const nombre = perfil.nombreUsuario || perfil.nombre || "Usuario";
   if (nombrePerfilHeader) nombrePerfilHeader.textContent = nombre;
@@ -1984,7 +2074,8 @@ function mostrarPerfil(perfil) {
   exhibidorPerfil = resultadoConciliado.conciliadas;
   exhibidorDesactualizado = resultadoConciliado.huboCambios;
   pintarExhibidor();
-  mostrarColeccionPlegable(muroColeccionables, coleccionPerfil, "Aún no hay coleccionables públicos.", "Coleccionable");
+  pintarColeccionesPorSeccion(coleccionPerfil);
+  cargarSeccionesColeccionPerfil();
   estadoPerfil.textContent = "";
   cabeceraPerfil.classList.remove("oculto");
 }
@@ -2044,7 +2135,8 @@ function cargarPerfil(uid, usuarioActual) {
       estadoPerfil.textContent = "Este perfil todavía no está disponible.";
       return;
     }
-    mostrarPerfil(documento.data());
+    return sincronizarImagenesPerfilConCatalogo(documento.data()).then(mostrarPerfil);
+  }).then(() => {
     if (usuarioActual && usuarioActual.uid === uid) {
       esDuenoPerfil = true;
       uidDuenoPerfil = uid;

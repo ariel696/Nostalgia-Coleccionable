@@ -57,6 +57,9 @@ const botonAgregarOpcion = document.getElementById("boton-agregar-opcion");
 const listaProductosAdmin = document.getElementById("lista-productos-admin");
 const botonGuardarProducto = formNuevoProducto.querySelector(".boton-comprar"); // NUEVO
 const botonCancelarEdicion = document.getElementById("boton-cancelar-edicion");
+const formNuevaSeccion = document.getElementById("form-nueva-seccion");
+const inputNombreSeccion = document.getElementById("input-nombre-seccion");
+const listaSeccionesAdmin = document.getElementById("lista-secciones-admin");
 // Botón que está al lado del nombre del lugar y sirve para desbloquearlo.
 const botonEditarNombreLugar = document.getElementById("boton-editar-nombre-lugar");
 const parametrosAdmin = new URLSearchParams(window.location.search);
@@ -67,6 +70,11 @@ const idEditarInicial = parametrosAdmin.get("editar");
 // evitar que el formulario se guarde a medio subir la imagen.
 let subiendoImagen = false; // NUEVO
 let idLugarEditando = null;
+const SECCIONES_PREDETERMINADAS = [
+  { id: "dragon-ball", nombre: "Tazos Dragon Ball", orden: 10 },
+  { id: "pokemon", nombre: "Tazos Pokémon", orden: 20 }
+];
+let seccionesColeccion = SECCIONES_PREDETERMINADAS.slice();
 
 // -----------------------------------------------------------------
 // 2.1) FUNCIÓN: comprimir la imagen ANTES de subirla (NUEVO)
@@ -90,7 +98,11 @@ let idLugarEditando = null;
 // igual que ya veníamos haciendo con fetch() y con Firestore.
 function comprimirImagen(archivoOriginal) {
   const ANCHO_MAXIMO = 1000; // en píxeles: ninguna foto sale más ancha que esto
-  const CALIDAD_JPEG = 0.7; // de 0 (peor calidad, menos peso) a 1 (mejor calidad, más peso)
+  const CALIDAD_JPEG = 0.78;
+  const CALIDAD_TRANSPARENTE = 0.9;
+  const conservaTransparencia = ["image/png", "image/webp", "image/avif"].includes(archivoOriginal.type);
+  const formatoSalida = conservaTransparencia ? "image/webp" : "image/jpeg";
+  const calidadSalida = conservaTransparencia ? CALIDAD_TRANSPARENTE : CALIDAD_JPEG;
 
   return new Promise((resolve, reject) => {
     // FileReader lee el contenido del archivo elegido. Se lo
@@ -138,8 +150,8 @@ function comprimirImagen(archivoOriginal) {
               reject(new Error("El canvas no pudo generar la imagen comprimida."));
             }
           },
-          "image/jpeg",
-          CALIDAD_JPEG
+          formatoSalida,
+          calidadSalida
         );
       };
 
@@ -528,12 +540,49 @@ function abrirEditorImagen(opciones) {
     });
 }
 
+function abrirVistaAmpliada(vistaPrevia) {
+  if (!vistaPrevia || !vistaPrevia.src || vistaPrevia.classList.contains("oculto")) return;
+
+  const modal = document.createElement("div");
+  modal.className = "modal-vista-imagen-admin";
+  modal.setAttribute("role", "dialog");
+  modal.setAttribute("aria-modal", "true");
+  modal.setAttribute("aria-label", "Vista ampliada de la imagen");
+
+  const imagen = document.createElement("img");
+  imagen.className = "imagen-ampliada-admin";
+  imagen.src = vistaPrevia.src;
+  imagen.alt = vistaPrevia.alt || "Imagen ampliada";
+
+  const cerrar = document.createElement("button");
+  cerrar.type = "button";
+  cerrar.className = "cerrar-vista-imagen-admin";
+  cerrar.textContent = "×";
+  cerrar.setAttribute("aria-label", "Cerrar imagen ampliada");
+  cerrar.addEventListener("click", () => modal.remove());
+
+  modal.addEventListener("click", (evento) => {
+    if (evento.target === modal) modal.remove();
+  });
+  modal.addEventListener("keydown", (evento) => {
+    if (evento.key === "Escape") modal.remove();
+  });
+
+  modal.append(imagen, cerrar);
+  document.body.appendChild(modal);
+  cerrar.focus();
+}
+
 // Crea el botón "✎ Ajustar" que abre el editor para la imagen guardada
 // en "inputUrl". Se oculta solo mientras no haya imagen (ver
 // .preview-opcion.oculto + .boton-editar-imagen en style.css).
 // "obtenerReferencia" es opcional: devuelve { url, etiqueta } de la
 // otra cara del premio para compararlas lado a lado.
 function crearBotonEditarImagen(inputUrl, vistaPrevia, textoEstado, tituloEditor, obtenerReferencia) {
+  vistaPrevia.classList.add("preview-opcion-ampliable");
+  vistaPrevia.title = "Haz clic para ver la imagen en grande";
+  vistaPrevia.addEventListener("click", () => abrirVistaAmpliada(vistaPrevia));
+
   const boton = document.createElement("button");
   boton.type = "button";
   boton.className = "boton-editar-imagen";
@@ -612,6 +661,97 @@ function generarId(nombre) {
     .replace(/[^a-z0-9]+/g, "-") // cualquier cosa que no sea letra/número -> guion
     .replace(/(^-|-$)/g, ""); // saca guiones sueltos al principio/final
 }
+
+function seccionPorId(id) {
+  return seccionesColeccion.find((seccion) => seccion.id === id) || null;
+}
+
+function inferirSeccionIdDesdeOpcion(opcion) {
+  if (opcion && opcion.seccionColeccionId) return opcion.seccionColeccionId;
+  const premios = Array.isArray(opcion && opcion.premios) ? opcion.premios : [];
+  const texto = [opcion && opcion.nombre, opcion && opcion.subtitulo]
+    .concat(premios.flatMap((premio) => [premio && premio.nombre, premio && premio.imagen]))
+    .filter(Boolean)
+    .join(" ")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  if (texto.includes("pokemon")) return "pokemon";
+  return "dragon-ball";
+}
+
+function llenarSelectorSecciones(selector, seleccionada) {
+  const valor = seleccionada || selector.value || "dragon-ball";
+  selector.innerHTML = "";
+  seccionesColeccion.forEach((seccion) => {
+    const opcion = document.createElement("option");
+    opcion.value = seccion.id;
+    opcion.textContent = seccion.nombre;
+    selector.appendChild(opcion);
+  });
+  selector.value = seccionPorId(valor) ? valor : (seccionesColeccion[0] && seccionesColeccion[0].id) || "";
+}
+
+function pintarSeccionesAdmin() {
+  if (!listaSeccionesAdmin) return;
+  listaSeccionesAdmin.innerHTML = "";
+  seccionesColeccion.forEach((seccion) => {
+    const elemento = document.createElement("p");
+    elemento.className = "texto-ayuda fila-seccion-admin";
+    elemento.textContent = seccion.nombre;
+    listaSeccionesAdmin.appendChild(elemento);
+  });
+}
+
+function cargarSeccionesColeccion() {
+  if (!db || !listaSeccionesAdmin) return;
+  db.collection("seccionesColeccion").get().then((coleccion) => {
+    const guardadas = coleccion.docs
+      .map((documento) => Object.assign({ id: documento.id }, documento.data() || {}))
+      .filter((seccion) => seccion.nombre && seccion.activa !== false);
+    const porId = new Map(SECCIONES_PREDETERMINADAS.map((seccion) => [seccion.id, seccion]));
+    guardadas.forEach((seccion) => porId.set(seccion.id, seccion));
+    seccionesColeccion = Array.from(porId.values()).sort((a, b) => (a.orden || 0) - (b.orden || 0));
+    pintarSeccionesAdmin();
+    document.querySelectorAll(".select-seccion-opcion").forEach((selector) => {
+      llenarSelectorSecciones(selector, selector.value);
+    });
+  }).catch((error) => {
+    console.warn("No se pudieron cargar las secciones de colección:", error.message);
+    pintarSeccionesAdmin();
+  });
+}
+
+if (formNuevaSeccion) {
+  formNuevaSeccion.addEventListener("submit", (evento) => {
+    evento.preventDefault();
+    const nombre = inputNombreSeccion.value.trim();
+    const id = generarId(nombre);
+    if (!id) return;
+    if (seccionPorId(id)) {
+      alert("Ya existe una sección con ese nombre.");
+      return;
+    }
+    db.collection("seccionesColeccion").doc(id).set({
+      nombre,
+      orden: Date.now(),
+      activa: true
+    }).then(() => {
+      seccionesColeccion.push({ id, nombre, orden: Date.now(), activa: true });
+      seccionesColeccion.sort((a, b) => (a.orden || 0) - (b.orden || 0));
+      pintarSeccionesAdmin();
+      document.querySelectorAll(".select-seccion-opcion").forEach((selector) => llenarSelectorSecciones(selector, selector.value));
+      inputNombreSeccion.value = "";
+      alert("Sección creada. Ya puedes enlazarla a un producto.");
+    }).catch((error) => {
+      console.error("Error al crear la sección:", error.message);
+      alert("No se pudo crear la sección.");
+    });
+  });
+}
+
+pintarSeccionesAdmin();
+cargarSeccionesColeccion();
 
 // -----------------------------------------------------------------
 // 4) FUNCIÓN: agregar una fila de "opción" al formulario
@@ -844,6 +984,22 @@ function agregarFilaOpcion(opcionExistente = {}) {
     && opcionExistente.premios.some((premio) => premio && premio.nombre);
   selectorTipo.value = opcionExistente.tipo || (tienePremiosExistentes ? "Coleccionable" : "Objeto");
 
+  const selectorSeccion = document.createElement("select");
+  selectorSeccion.className = "select-seccion-opcion";
+  selectorSeccion.setAttribute("aria-label", "Sección donde aparecerán los premios");
+  llenarSelectorSecciones(selectorSeccion, inferirSeccionIdDesdeOpcion(opcionExistente));
+
+  const disponibilidad = document.createElement("label");
+  disponibilidad.className = "disponibilidad-opcion";
+  const inputDisponible = document.createElement("input");
+  inputDisponible.type = "checkbox";
+  inputDisponible.className = "input-disponible-opcion";
+  inputDisponible.checked = opcionExistente.proximamente !== true && opcionExistente.disponibilidad !== "proximamente";
+  inputDisponible.setAttribute("aria-label", "Disponible para comprar");
+  const textoDisponibilidad = document.createElement("span");
+  textoDisponibilidad.textContent = "Disponible para comprar";
+  disponibilidad.append(inputDisponible, textoDisponibilidad);
+
   const inputImagen = document.createElement("input");
   inputImagen.type = "hidden";
   inputImagen.className = "input-imagen-opcion";
@@ -944,6 +1100,8 @@ function agregarFilaOpcion(opcionExistente = {}) {
   filaPrincipal.appendChild(crearCampoOpcion("Precio (monedas)", inputPrecio, "campo-opcion-precio"));
   filaPrincipal.appendChild(crearCampoOpcion("Subtítulo (opcional)", inputSubtitulo, "campo-opcion-ancho campo-opcion-subtitulo"));
   filaPrincipal.appendChild(crearCampoOpcion("Tipo", selectorTipo, "campo-opcion-tipo"));
+  filaPrincipal.appendChild(crearCampoOpcion("Sección de colección", selectorSeccion, "campo-opcion-seccion"));
+  filaPrincipal.appendChild(crearCampoOpcion("Estado", disponibilidad, "campo-opcion-estado"));
   filaPrincipal.appendChild(inputImagen);
   filaPrincipal.appendChild(accionesProducto);
 
@@ -1044,6 +1202,10 @@ function leerOpcionesDelFormulario() {
     const precioTexto = fila.querySelector(".input-precio-opcion").value;
     const precio = Number(precioTexto);
     const tipo = fila.querySelector(".select-tipo-opcion").value;
+    const selectorSeccion = fila.querySelector(".select-seccion-opcion");
+    const seccionColeccionId = selectorSeccion.value;
+    const seccionColeccion = seccionPorId(seccionColeccionId);
+    const disponible = fila.querySelector(".input-disponible-opcion").checked;
     const imagen = fila.querySelector(".input-imagen-opcion").value.trim();
     const filasPremio = fila.querySelectorAll(".fila-premio");
     const premios = [];
@@ -1095,6 +1257,9 @@ function leerOpcionesDelFormulario() {
       precio: precio,
       imagen: imagen,
       tipo: tipo,
+      seccionColeccionId: seccionColeccionId,
+      seccionColeccionNombre: seccionColeccion ? seccionColeccion.nombre : "",
+      proximamente: !disponible,
       premios: premios
     });
   });

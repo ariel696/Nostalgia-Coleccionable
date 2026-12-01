@@ -21,19 +21,16 @@ const firebaseConfig = {
   appId: "1:971467965546:web:14470274e9affe6fdc291d"
 };
 
-// Solo los álbumes quedan reservados para una próxima etapa. El resto de los
-// productos, como las papas, sigue disponible para comprar.
+// La disponibilidad se decide por producto desde el panel de administración.
+// Esta bandera general queda activa para que el control individual funcione.
 const COMPRAS_HABILITADAS = true;
 const SONIDO_COMPRA_PAPAS = "assets/audio/abriendo-envase-papas.wav";
 
 function esCompraProximamente(opcion) {
-  const texto = [opcion && opcion.nombre, opcion && opcion.subtitulo]
-    .filter(Boolean)
-    .join(" ")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
-  return texto.includes("album") || texto.includes("dragon ball");
+  // Los documentos antiguos no tienen este campo y se consideran disponibles.
+  // También aceptamos el valor textual por compatibilidad con una eventual
+  // carga manual anterior.
+  return opcion && (opcion.proximamente === true || opcion.disponibilidad === "proximamente");
 }
 
 function reproducirSonidoCompra(opcion) {
@@ -258,6 +255,8 @@ function elegirColeccionableAleatorio(opcion) {
     origenTiendaId: idProducto,
     origenProductoId: opcion.id,
     origenProductoNombre: opcion.nombre,
+    seccionColeccionId: opcion.seccionColeccionId || "dragon-ball",
+    seccionColeccionNombre: opcion.seccionColeccionNombre || "Tazos Dragon Ball",
     obtenidoEn: new Date().toISOString(),
     compraId: idProducto + "__" + opcion.id + "__" + Date.now() + "__" + Math.floor(Math.random() * 100000)
   };
@@ -297,6 +296,8 @@ function crearArticuloComprado(opcion, tipo) {
     origenTiendaId: idProducto,
     origenProductoId: opcion.id,
     origenProductoNombre: opcion.nombre,
+    seccionColeccionId: opcion.seccionColeccionId || "dragon-ball",
+    seccionColeccionNombre: opcion.seccionColeccionNombre || "Tazos Dragon Ball",
     obtenidoEn: new Date().toISOString(),
     compraId: idProducto + "__" + opcion.id + "__" + Date.now() + "__" + Math.floor(Math.random() * 100000)
   };
@@ -453,24 +454,6 @@ function mostrarCompraConfirmada(articuloComprado, coleccionablesGanados, tipoAr
     const botonReverso = crearBotonReverso(imagen, coleccionable, imagen.src);
     if (botonReverso) tarjeta.appendChild(botonReverso);
 
-    // Recorta el tazo a su círculo exacto (sin el borde/halo blanco). Mientras
-    // tanto la imagen espera oculta para que no se vea el contorno feo.
-    const urlOriginal = imagen.src;
-    imagen.style.opacity = "0";
-    imagen.style.transition = "opacity 200ms ease-out";
-    const revelar = () => { imagen.style.opacity = "1"; };
-    setTimeout(revelar, 3000);
-    Promise.all([
-      recortarCirculoImagen(urlOriginal),
-      recortarCirculoImagen(coleccionable.imagenTrasera)
-    ]).then(([frontal, trasera]) => {
-      if (document.body.contains(modal)) {
-        if (botonReverso) botonReverso.cambiarImagenes(frontal, trasera);
-        else imagen.src = frontal;
-      }
-      revelar();
-    });
-
     // Si el premio tiene número de colección, se muestra bajo el nombre.
     if (coleccionable.numero) {
       const numero = document.createElement("span");
@@ -497,128 +480,12 @@ function mostrarCompraConfirmada(articuloComprado, coleccionablesGanados, tipoAr
 
 // -----------------------------------------------------------------
 // 3b) FUNCIÓN: ventana con el detalle de una opción
-// -----------------------------------------------------------------
-// Muestra la imagen en grande a la izquierda y, a la derecha, el nombre,
-// la descripción, lo que se podría obtener y el precio con su botón.
-// Deja cada tazo como un CÍRCULO PERFECTO sin el fondo de la foto.
-// No borra por color (eso se "colaba" por los huecos del borde y comía partes
-// de adentro). En cambio: 1) busca dónde está el tazo (todo lo que no es fondo
-// claro y liso), 2) calcula su centro y su radio, y 3) recorta un círculo
-// exacto. Todo lo que queda dentro del círculo se conserva intacto, incluso lo
-// blanco o desgastado. Devuelve un PNG transparente, o null si no se puede
-// (imagen de otro sitio sin permiso CORS, o no parece un tazo redondo, como un
-// álbum); en ese caso se usa la imagen original.
-const cacheImagenesSinFondo = new Map();
-
-function quitarFondoClaro(origen) {
-  if (!origen || origen.indexOf("data:") === 0) return Promise.resolve(null);
-  if (cacheImagenesSinFondo.has(origen)) return cacheImagenesSinFondo.get(origen);
-
-  const promesa = new Promise((resolver) => {
-    const imagen = new Image();
-    imagen.crossOrigin = "anonymous";
-    imagen.onload = () => {
-      try {
-        // --- 1) Analizamos una copia chica para encontrar el tazo ---
-        const ANALISIS = 180;
-        const escala = Math.min(1, ANALISIS / Math.max(imagen.naturalWidth, imagen.naturalHeight));
-        const aw = Math.max(1, Math.round(imagen.naturalWidth * escala));
-        const ah = Math.max(1, Math.round(imagen.naturalHeight * escala));
-        const lienzoA = document.createElement("canvas");
-        lienzoA.width = aw;
-        lienzoA.height = ah;
-        const ctxA = lienzoA.getContext("2d", { willReadFrequently: true });
-        ctxA.drawImage(imagen, 0, 0, aw, ah);
-        const px = ctxA.getImageData(0, 0, aw, ah).data;
-
-        const conteoColumnas = new Uint16Array(aw);
-        const conteoFilas = new Uint16Array(ah);
-        for (let y = 0; y < ah; y += 1) {
-          for (let x = 0; x < aw; x += 1) {
-            const i = (y * aw + x) * 4;
-            const r = px[i], g = px[i + 1], b = px[i + 2];
-            const minimo = Math.min(r, g, b);
-            // Es "tazo" si no es un fondo claro y sin color.
-            if (px[i + 3] > 20 && (minimo < 185 || Math.max(r, g, b) - minimo > 55)) {
-              conteoColumnas[x] += 1;
-              conteoFilas[y] += 1;
-            }
-          }
-        }
-        const UMBRAL = 8; // ignora motas sueltas y sombras
-        let izq = -1, der = -1, arr = -1, aba = -1;
-        for (let x = 0; x < aw; x += 1) if (conteoColumnas[x] >= UMBRAL) { if (izq < 0) izq = x; der = x + 1; }
-        for (let y = 0; y < ah; y += 1) if (conteoFilas[y] >= UMBRAL) { if (arr < 0) arr = y; aba = y + 1; }
-        if (izq < 0 || arr < 0) { resolver(null); return; }
-
-        const ancho = der - izq;
-        const alto = aba - arr;
-        // Si no es más o menos cuadrado, no es un tazo redondo (ej.: un álbum).
-        if (Math.abs(ancho - alto) > 0.12 * Math.max(ancho, alto) || Math.max(ancho, alto) < 0.5 * Math.max(aw, ah)) {
-          resolver(null);
-          return;
-        }
-
-        // --- 2) Centro y radio (en píxeles de la imagen original) ---
-        const factor = imagen.naturalWidth / aw;
-        const cx = ((izq + der) / 2) * factor;
-        const cy = ((arr + aba) / 2) * (imagen.naturalHeight / ah);
-        // Un pelín menos de radio para no dejar un halo blanco en el borde.
-        const radio = (Math.max(ancho, alto) / 2 - 0.5) * factor;
-        if (!(radio > 8)) { resolver(null); return; }
-
-        // --- 3) Recortamos el círculo perfecto ---
-        const SALIDA = 192;
-        const lienzo = document.createElement("canvas");
-        lienzo.width = SALIDA;
-        lienzo.height = SALIDA;
-        const ctx = lienzo.getContext("2d");
-        ctx.imageSmoothingQuality = "high";
-        ctx.beginPath();
-        ctx.arc(SALIDA / 2, SALIDA / 2, SALIDA / 2, 0, Math.PI * 2);
-        ctx.closePath();
-        ctx.clip();
-        ctx.drawImage(imagen, cx - radio, cy - radio, radio * 2, radio * 2, 0, 0, SALIDA, SALIDA);
-        resolver(lienzo.toDataURL("image/png"));
-      } catch (error) {
-        resolver(null); // lienzo "contaminado" por CORS u otro problema
-      }
-    };
-    imagen.onerror = () => resolver(null);
-    imagen.src = origen;
-  });
-
-  cacheImagenesSinFondo.set(origen, promesa);
-  return promesa;
-}
-
-// Imagen lista para mostrar en la grilla de premios. Primero se busca una
-// miniatura ya recortada en círculo, guardada junto a la original en una
-// carpeta "min" (ej.: .../dragon-ball-z/1tazo.webp -> .../dragon-ball-z/min/1tazo.webp).
-// Pesa ~15 KB en vez de ~170 KB, así que aparece casi al instante. Si no
-// existe, se recorta en el navegador con quitarFondoClaro().
-const cacheImagenesPremio = new Map();
-
+// Devuelve la miniatura WebP preparada para listados locales, si existe.
 function urlMiniaturaPremio(origen) {
   if (!origen || /^(data:|https?:|\/\/)/i.test(origen)) return null;
   const partes = origen.match(/^(.*\/)?([^\/?#]+?)\.[a-z0-9]+([?#].*)?$/i);
   if (!partes) return null;
   return (partes[1] || "") + "min/" + partes[2] + ".webp";
-}
-
-function imagenListaPremio(origen) {
-  if (cacheImagenesPremio.has(origen)) return cacheImagenesPremio.get(origen);
-  const urlMin = urlMiniaturaPremio(origen);
-  const promesa = new Promise((resolver) => {
-    const alternativa = () => quitarFondoClaro(origen).then(resolver);
-    if (!urlMin) { alternativa(); return; }
-    const prueba = new Image();
-    prueba.onload = () => resolver(urlMin);
-    prueba.onerror = alternativa;
-    prueba.src = urlMin;
-  });
-  cacheImagenesPremio.set(origen, promesa);
-  return promesa;
 }
 
 // Lista de coleccionables que el usuario ya tiene (null = todavía no se sabe,
@@ -741,17 +608,19 @@ function mostrarDetalleOpcion(opcion, textoDescripcion, referenciaUsuario) {
       miniatura.decoding = "async";
       miniatura.alt = premio.nombre;
       const origenImagen = optimizarImagenCloudinary(obtenerImagenColeccionable(premio), 180);
+      const origenMiniatura = urlMiniaturaPremio(origenImagen);
+      let proboOriginal = !origenMiniatura;
       miniatura.onerror = () => {
+        if (!proboOriginal) {
+          proboOriginal = true;
+          miniatura.src = origenImagen;
+          return;
+        }
         miniatura.onerror = null;
         miniatura.src = crearImagenColeccionableDataUri(premio);
       };
-      // Primero se limpia el fondo y recién después se muestra, para que no
-      // aparezca un instante con el fondo blanco.
-      miniatura.classList.add("cargando");
-      imagenListaPremio(origenImagen).then((sinFondo) => {
-        miniatura.src = sinFondo || origenImagen;
-        miniatura.classList.remove("cargando");
-      });
+      // Se sirve la miniatura ya preparada; no se transforma en el navegador.
+      miniatura.src = origenMiniatura || origenImagen;
 
       const nombrePremio = document.createElement("span");
       nombrePremio.className = "detalle-premio-nombre";

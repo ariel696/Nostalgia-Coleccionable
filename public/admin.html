@@ -10,10 +10,14 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="css/style.css?v=20261126-2">
+    <link rel="stylesheet" href="css/style.css?v=20261201-navidad-3">
 </head>
 
 <body class="pagina-admin">
+    <div class="decoracion-navidad" aria-hidden="true">
+        <span class="adorno-navidad adorno-navidad-1"></span><span class="adorno-navidad adorno-navidad-2"></span><span class="adorno-navidad adorno-navidad-3"></span><span class="estrella-navidad">★</span><div class="luces-navidad" aria-hidden="true"><span class="luz-navidad"></span><span class="luz-navidad"></span><span class="luz-navidad"></span><span class="luz-navidad"></span><span class="luz-navidad"></span><span class="luz-navidad"></span><span class="luz-navidad"></span><span class="luz-navidad"></span><span class="luz-navidad"></span><span class="luz-navidad"></span><span class="luz-navidad"></span><span class="luz-navidad"></span></div>
+    </div>
+    <div class="dulces-navidad" aria-hidden="true"><span class="dulce-navidad">🍪</span><span class="dulce-navidad">🍬</span><span class="dulce-navidad">🍫</span></div>
     <!--
       Panel de administración: acá se agregan los lugares donde los
       usuarios podrán comprar alimentos/productos con coleccionables.
@@ -118,7 +122,8 @@
                       de respaldo.
                     -->
 
-                    <h3>Productos que se pueden comprar en este lugar</h3>
+                    <h3>Productos de este lugar</h3>
+                    <p class="texto-ayuda">Deja marcada la casilla “Disponible para comprar” para permitir la compra. Desmárcala si quieres mostrar el producto como “Próximamente”.</p>
                     <div id="contenedor-opciones">
                         <!--
                           Acá van a ir apareciendo las filas de
@@ -143,6 +148,19 @@
                 </form>
             </section>
 
+            <section class="bloque-admin">
+                <h2>Secciones de colección</h2>
+                <p class="texto-ayuda">Crea aquí las secciones que verán los usuarios en su perfil. Después enlaza cada paquete con una sección desde el campo “Sección de colección” de sus productos.</p>
+                <form id="form-nueva-seccion" class="form-seccion-admin">
+                    <label for="input-nombre-seccion">Nombre de la nueva sección</label>
+                    <div class="fila-nombre-lugar">
+                        <input type="text" id="input-nombre-seccion" placeholder="Ej: Tazos Digimon" required>
+                        <button type="submit" class="boton-secundario">+ Crear sección</button>
+                    </div>
+                </form>
+                <div id="lista-secciones-admin"><p class="texto-ayuda">Cargando secciones...</p></div>
+            </section>
+
         </div>
     </main>
 
@@ -154,10 +172,11 @@
             <ul>
                 <li><strong>Primer nivel:</strong> este formulario crea un <code>lugar de compra</code>. En Firestore todavía se guarda en la colección <code>productos</code> por compatibilidad técnica.</li>
                 <li><strong>Campos del lugar:</strong> cada documento guarda <code>nombre</code>, <code>imagen</code> y <code>opciones</code>. La imagen del lugar aparece en el modal del botón <code>A comprar</code>.</li>
-                <li><strong>Segundo nivel:</strong> dentro de <code>opciones</code> viven los alimentos/productos de ese lugar. Cada producto interno guarda <code>id</code>, <code>nombre</code>, <code>precio</code>, <code>imagen</code> y una lista opcional de <code>premios</code>.</li>
+                        <li><strong>Segundo nivel:</strong> dentro de <code>opciones</code> viven los alimentos/productos de ese lugar. Cada producto interno guarda <code>id</code>, <code>nombre</code>, <code>precio</code>, <code>imagen</code>, <code>proximamente</code> y una lista opcional de <code>premios</code>. Si <code>proximamente</code> no existe en un producto antiguo, se considera disponible.</li>
                 <li><strong>Subida de imágenes:</strong> las imágenes del lugar y de los productos internos se comprimen en el navegador, se suben a Cloudinary y se guarda la URL optimizada con <code>f_auto,q_auto</code>.</li>
                 <li><strong>Compra:</strong> <code>producto.html?id=...</code> abre un lugar y muestra sus productos internos. Al comprar, se descuenta el precio y se agrega a <code>usuarios/{uid}.coleccionables</code> un premio aleatorio configurado en ese producto.</li>
                 <li><strong>Premios opcionales:</strong> los productos sin <code>premios</code> se pueden comprar, pero no agregan coleccionables a la colección.</li>
+                        <li><strong>Secciones:</strong> crea una sección en el bloque “Secciones de colección” y luego selecciónala en cada paquete. Los premios comprados se guardan con ese enlace y aparecen automáticamente en la sección correspondiente del perfil.</li>
                 <li><strong>Para futuras IAs:</strong> no renombrar todavía la colección Firestore <code>productos</code> sin migrar también <code>tienda.js</code>, <code>producto.js</code>, <code>coleccion.js</code> y las reglas de Firestore.</li>
                 <li><strong>Limpieza de cuentas de prueba:</strong> ya no está en esta página; se movió a <a href="root.html">Usuario root</a>.</li>
             </ul>
@@ -169,5 +188,6 @@
 
     <script src="js/admin.js?v=20261123-31"></script>
     <script src="js/musica.js?v=20261126-1"></script>
+    <script defer src="js/modo-nocturno.js?v=20261201-1"></script>
 </body>
 </html>
