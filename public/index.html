@@ -63,7 +63,7 @@
       unos milisegundos, pero en celulares con internet lenta se nota.
     -->
 
-    <link rel="stylesheet" href="css/style.css?v=20261201-navidad-4">
+    <link rel="stylesheet" href="css/style.css?v=20261201-navidad-5">
     <!--
       Conecta este HTML con nuestra hoja de estilos externa.
       - rel="stylesheet" -> le dice al navegador "esto es CSS".
@@ -90,7 +90,6 @@
         <span class="estrella-navidad">★</span>
         <div class="luces-navidad" aria-hidden="true"><span class="luz-navidad"></span><span class="luz-navidad"></span><span class="luz-navidad"></span><span class="luz-navidad"></span><span class="luz-navidad"></span><span class="luz-navidad"></span><span class="luz-navidad"></span><span class="luz-navidad"></span><span class="luz-navidad"></span><span class="luz-navidad"></span><span class="luz-navidad"></span><span class="luz-navidad"></span></div>
     </div>
-    <div class="dulces-navidad" aria-hidden="true"><span class="dulce-navidad">🍪</span><span class="dulce-navidad">🍬</span><span class="dulce-navidad">🍫</span></div>
     <!--
       Aquí dentro va TODO lo que el usuario SÍ ve e interactúa en
       pantalla: textos, botones, imágenes, etc. Solo puede haber una
@@ -147,12 +146,12 @@
     </header>
 
     <section class="escena-navidad-index" aria-label="Decoración navideña">
-        <div class="arbol-navidad" aria-hidden="true">
+        <div class="arbol-navidad luces-estado-0" role="button" tabindex="0" aria-label="Árbol de Navidad: luces apagadas">
             <span class="estrella-arbol">★</span>
             <span class="bolas-arbol">●  ●<br>●  ●  ●</span>
             <span class="tronco-arbol"></span>
         </div>
-        <div class="chimenea-navidad" aria-hidden="true">
+        <div class="chimenea-navidad" role="button" tabindex="0" aria-label="Chimenea: avivar el fuego">
             <span class="llama-interna"></span>
             <span class="chispa-fuego chispa-fuego-1"></span>
             <span class="chispa-fuego chispa-fuego-2"></span>
@@ -359,15 +358,6 @@
             -->
         </section>
 
-        <div id="modal-lugares" class="modal-lugares oculto" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-lugares">
-            <div class="modal-lugares-contenido">
-                <button id="btn-cerrar-modal-lugares" class="btn-cerrar-modal" type="button" aria-label="Cerrar">×</button>
-                <h2 id="titulo-modal-lugares">Elige dónde comprar</h2>
-                <p id="estado-modal-lugares" class="texto-ayuda">Cargando lugares...</p>
-                <div id="grilla-lugares-compra" class="grilla-lugares-compra"></div>
-                <a href="admin.html" id="link-admin-modal" class="oculto link-admin-modal">Agregar lugares de compra</a>
-            </div>
-        </div>
     </main>
 
     <footer>
@@ -433,10 +423,11 @@
       fallaría con un error de "firebase no está definido".
     -->
 
-    <script defer src="js/script.js?v=20261119-8"></script>
+    <script defer src="js/script.js?v=20261201-tienda-unica"></script>
     <script defer src="js/ranking.js?v=20261123-1"></script>
     <script defer src="js/musica.js?v=20261126-1"></script>
     <script defer src="js/modo-nocturno.js?v=20261201-1"></script>
+    <script defer src="js/decoracion-interactiva.js?v=20261201-1"></script>
     <!--
       Conecta este HTML con nuestro archivo de JavaScript externo.
 
@@ -451,6 +442,7 @@
          botón todavía no existe", porque para cuando el JS se ejecuta,
          todo el HTML ya está armado.
     -->
+    <script defer src="js/editor-root.js?v=20261201-1"></script>
 </body>
 </html>
 

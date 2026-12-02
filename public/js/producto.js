@@ -508,12 +508,13 @@ function usuarioTienePremio(premio) {
   });
 }
 
-function mostrarDetalleOpcion(opcion, textoDescripcion, referenciaUsuario) {
+function mostrarDetalleOpcion(opcion, textoDescripcion, referenciaUsuario, indiceOpcion) {
   const modalExistente = document.querySelector(".modal-detalle-producto");
   if (modalExistente) modalExistente.remove();
 
   const modal = document.createElement("div");
   modal.className = "modal-detalle-producto";
+  modal.dataset.indiceOpcion = String(indiceOpcion);
   modal.setAttribute("role", "dialog");
   modal.setAttribute("aria-modal", "true");
   modal.setAttribute("aria-label", opcion.nombre);
@@ -672,9 +673,10 @@ function mostrarDetalleOpcion(opcion, textoDescripcion, referenciaUsuario) {
 function dibujarOpciones(opciones, referenciaUsuario) {
   grillaOpciones.innerHTML = "";
 
-  opciones.forEach((opcion) => {
+  opciones.forEach((opcion, indiceOpcion) => {
     const tarjeta = document.createElement("div");
     tarjeta.className = "tarjeta-opcion";
+    tarjeta.dataset.indiceOpcion = String(indiceOpcion);
 
     const vistaProducto = document.createElement("div");
     vistaProducto.className = "vista-producto-comprable";
@@ -687,6 +689,7 @@ function dibujarOpciones(opciones, referenciaUsuario) {
 
     const nombreElemento = document.createElement("strong");
     nombreElemento.className = "nombre-opcion";
+    nombreElemento.dataset.indiceOpcion = String(indiceOpcion);
     nombreElemento.textContent = opcion.nombre;
 
     const textoDescripcion = document.createElement("span");
@@ -728,12 +731,12 @@ function dibujarOpciones(opciones, referenciaUsuario) {
     vistaProducto.setAttribute("tabindex", "0");
     vistaProducto.style.cursor = "pointer";
     vistaProducto.addEventListener("click", () => {
-      mostrarDetalleOpcion(opcion, textoDescripcion.textContent, referenciaUsuario);
+      mostrarDetalleOpcion(opcion, textoDescripcion.textContent, referenciaUsuario, indiceOpcion);
     });
     vistaProducto.addEventListener("keydown", (evento) => {
       if (evento.key === "Enter" || evento.key === " ") {
         evento.preventDefault();
-        mostrarDetalleOpcion(opcion, textoDescripcion.textContent, referenciaUsuario);
+        mostrarDetalleOpcion(opcion, textoDescripcion.textContent, referenciaUsuario, indiceOpcion);
       }
     });
 

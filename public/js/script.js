@@ -111,12 +111,6 @@ const estadoRecargaMonedas = document.getElementById("estado-recarga-monedas");
 const escenaRecompensa = document.getElementById("escena-recompensa");
 const escenaImagen1 = document.getElementById("escena-imagen-1");
 const escenaImagen2 = document.getElementById("escena-imagen-2");
-const modalLugares = document.getElementById("modal-lugares") || document.createElement("div");
-const botonCerrarModalLugares = document.getElementById("btn-cerrar-modal-lugares") || document.createElement("button");
-const estadoModalLugares = document.getElementById("estado-modal-lugares") || document.createElement("p");
-const grillaLugaresCompra = document.getElementById("grilla-lugares-compra") || document.createElement("div");
-const linkAdminModal = document.getElementById("link-admin-modal") || document.createElement("a");
-const IMAGEN_LUGAR_RESPALDO = "assets/img/cheetos-tazos.png";
 
 function normalizarCodigoRegalo(texto) {
   return String(texto || "")
@@ -712,71 +706,7 @@ function irATienda() {
 // 10) FUNCIÓN: qué pasa cuando el usuario logeado hace click en el botón
 // -----------------------------------------------------------------
 function irAComprar() {
-  abrirModalLugaresCompra();
-}
-
-function cerrarModalLugaresCompra() {
-  modalLugares.classList.add("oculto");
-}
-
-function crearTarjetaLugarCompra(documento) {
-  const datos = documento.data();
-
-  const tarjeta = document.createElement("a");
-  tarjeta.className = "tarjeta-lugar-compra";
-  tarjeta.href = "producto.html?id=" + encodeURIComponent(documento.id);
-
-  const imagen = document.createElement("img");
-  imagen.src = datos.imagen || IMAGEN_LUGAR_RESPALDO;
-  imagen.alt = datos.nombre || "Lugar de compra";
-  imagen.onerror = () => {
-    imagen.src = IMAGEN_LUGAR_RESPALDO;
-  };
-
-  const nombre = document.createElement("span");
-  nombre.textContent = datos.nombre || "Lugar de compra";
-
-  tarjeta.appendChild(imagen);
-  tarjeta.appendChild(nombre);
-
-  return tarjeta;
-}
-
-function mostrarLugaresCompra(coleccion) {
-  grillaLugaresCompra.innerHTML = "";
-
-  if (auth.currentUser && auth.currentUser.email === EMAIL_ADMIN) {
-    linkAdminModal.classList.remove("oculto");
-  } else {
-    linkAdminModal.classList.add("oculto");
-  }
-
-  if (coleccion.empty) {
-    estadoModalLugares.textContent = auth.currentUser && auth.currentUser.email === EMAIL_ADMIN
-      ? "Todavía no hay lugares cargados. Agrega el primero para que los usuarios puedan comprar."
-      : "Todavía no hay lugares disponibles para comprar.";
-    return;
-  }
-
-  estadoModalLugares.textContent = "Toca una imagen para ver qué puedes comprar ahí.";
-
-  coleccion.forEach((documento) => {
-    grillaLugaresCompra.appendChild(crearTarjetaLugarCompra(documento));
-  });
-}
-
-function abrirModalLugaresCompra() {
-  modalLugares.classList.remove("oculto");
-  estadoModalLugares.textContent = "Cargando lugares...";
-  grillaLugaresCompra.innerHTML = "";
-
-  db.collection("productos").get().then((coleccion) => {
-    mostrarLugaresCompra(coleccion);
-  }).catch((error) => {
-    console.error("Error al cargar lugares de compra:", error.message);
-    estadoModalLugares.textContent = "No se pudieron cargar los lugares. Intenta de nuevo.";
-    linkAdminModal.classList.add("oculto");
-  });
+  window.location.href = "tienda.html";
 }
 
 function agarrarDineroDiario() {
@@ -1067,20 +997,6 @@ botonCerrarSesion.addEventListener("click", cerrarSesion);
 
 botonDineroDiario.addEventListener("click", agarrarDineroDiario);
 botonRegaloDiario.addEventListener("click", agarrarDineroDiario);
-
-botonCerrarModalLugares.addEventListener("click", cerrarModalLugaresCompra);
-
-modalLugares.addEventListener("click", (evento) => {
-  if (evento.target === modalLugares) {
-    cerrarModalLugaresCompra();
-  }
-});
-
-document.addEventListener("keydown", (evento) => {
-  if (evento.key === "Escape" && !modalLugares.classList.contains("oculto")) {
-    cerrarModalLugaresCompra();
-  }
-});
 
 botonRecargarMonedas.addEventListener("click", recargarMonedasRoot);
 

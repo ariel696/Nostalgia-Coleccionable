@@ -122,6 +122,13 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
+    // Textos editables del sitio: cualquiera puede leerlos, pero solo root
+    // puede modificarlos desde el engranaje del editor.
+    match /contenidoSitio/{paginaId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
     // Las ofertas abiertas se muestran a usuarios autenticados. El objeto
     // queda depositado en la oferta y solo su propietario puede crearla,
     // cancelarla o cerrarla como parte de un intercambio.
